@@ -1708,8 +1708,8 @@
         </div>
 
         <div class="campo-grupo" id="bloque-tel">
-            <span class="campo-label">📱 Tu WhatsApp (suma puntos y premios)</span>
-            <input type="tel" id="telCliente" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="Ej. 11 5555 1234" aria-label="Tu número de WhatsApp">
+            <span class="campo-label">📱 Tu WhatsApp · para avisarte de tu pedido</span>
+            <input type="tel" id="telCliente" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="Ej. 11 5555 1234" aria-label="Tu número de WhatsApp" required>
             <div id="fid-card"></div>
         </div>
 
@@ -2613,6 +2613,12 @@
         if(esFinalizar && (nombre.trim() === "" || direccion.trim() === "")) {
             marcarFaltante(nombre.trim() === "" ? "nombreCliente" : "direccionCliente");
             mostrarModal("Completá tu nombre y tu dirección en la primera sección para continuar.");
+            return;
+        }
+
+        if (esFinalizar && window.pbTelOk && !window.pbTelOk()) {
+            marcarFaltante("telCliente");
+            mostrarModal("Dejanos tu WhatsApp para avisarte cuando salga tu pedido.");
             return;
         }
 
@@ -3529,6 +3535,7 @@
       if(!LOCAL_ABIERTO){mostrarModal(MENSAJE_CERRADO?'Ahora estamos cerrados. '+MENSAJE_CERRADO:'Ahora no estamos tomando pedidos. ¡Volvé a intentar más tarde!');return;}
       var nom=$('nombreCliente').value,dir=$('direccionCliente').value;
       if(!nom.trim()||!dir.trim()){marcarFaltante(!nom.trim()?'nombreCliente':'direccionCliente');mostrarModal('Completá tu nombre y tu dirección para finalizar.');return;}
+      if(window.pbTelOk&&!window.pbTelOk()){marcarFaltante('telCliente');mostrarModal('Dejanos tu WhatsApp para avisarte cuando salga tu pedido.');return;}
       if(!envioGps&&!$('localidadEnvio').value){mostrarModal('Falta calcular el envío: tocá «Calcular mi envío con mi ubicación» o elegí tu zona de envío.');abrirAcc('seccion-cliente');return;}
       procesarPedidoFinal(nom,dir);return;
     }
@@ -5170,7 +5177,7 @@ body.pb-dos-on #modo-visible,body.pb-dos-on #ab-tabs,body.pb-dos-on #estilos-blo
   var act=2,bExp=false,key='',box=null;
   function es2(){var m=document.querySelector('input[name="tipoMenu"]:checked');return !!(m&&m.value.indexOf('2x1')>=0)}
   function est(){var dif=(document.querySelector('input[name="modoArmado"]:checked')||{}).value==='diferentes';
-    if(dif)return [estiloElegido._a||null,estiloElegido._b||null];var x=estiloElegido['']||estiloBase['']||null;return [x,x]}
+    if(dif)return [estiloElegido._a||estiloBase._a||null,estiloElegido._b||estiloBase._b||null];var x=estiloElegido['']||estiloBase['']||null;return [x,x]}
   function nom(id){var e=ESTILOS.find(function(x){return x.id===id});return e?e.nombre:'A tu gusto'}
   function img(id){return FOTOS_ESTILO[id]?'<img alt="" src="'+FOTOS_ESTILO[id]+'">':'<div style="height:64px;font-size:34px;line-height:64px">🥪</div>'}
   function apply(a,b){
@@ -5191,9 +5198,13 @@ body.pb-dos-on #modo-visible,body.pb-dos-on #ab-tabs,body.pb-dos-on #estilos-blo
     if(!on||!hr||typeof ESTILOS==='undefined')return;
     if(!box||!box.parentNode){box=document.createElement('div');box.id='pb-dos';box.onclick=function(e){
       var s=e.target.closest('.d-slot');if(s){act=+s.dataset.s;key='';return}
-      var c=e.target.closest('.d-c');if(!c)return;var cur=est(),a=cur[0],b=cur[1],id=c.dataset.id;
-      if(act===1){a=id;if(!bExp)b=id}else{b=id;bExp=true}
-      apply(a,b);if(act===1)act=2;key=''};}
+      var c=e.target.closest('.d-c');if(!c)return;var id=c.dataset.id;
+      if(window.pbADos)window.pbADos();
+      if(act===1){var antes=estiloElegido._a||estiloBase._a;var espejo=!bExp&&estiloElegido._b&&estiloElegido._b===antes;
+        aplicarEstilo(id,'_a');if(espejo)aplicarEstilo(id,'_b')}
+      else{aplicarEstilo(id,'_b');bExp=true}
+      pintarEstilos();actualizarResumenCabecera();
+      if(act===1)act=2;key=''};}
     var anc=pm||hr;if(box.previousElementSibling!==anc)anc.parentNode.insertBefore(box,anc.nextSibling);
     var cur=est(),k=cur[0]+'|'+cur[1]+'|'+act;if(k===key)return;key=k;render(cur[0],cur[1]);
   }
@@ -5270,13 +5281,13 @@ body:not(.pb-dos-on) #pb-dos{display:none!important}
     var m=bm();if(m)m.scrollTop=0;document.body.classList.add('pb-lista');
   }
   function cerrar(){document.body.classList.remove('pb-lista');first=null}
-  var DEF=[[1,'🔥','2x1 con papas','2 sándwiches + papas','Más pedido'],[2,'🥪','2x1 sin papas','Solo los 2 sándwiches',''],[4,'🍟','1 sándwich con papas','Un sándwich + papas',''],[5,'🥖','1 sándwich sin papas','Solo el sándwich','']];
+  var DEF=[[2,'','2 sándwiches','Promo 2x1 · papas opcionales','',1],[5,'','1 sándwich','Papas opcionales','',1],[1,'','2 sándwiches','Promo 2x1 con papas','',0],[4,'','1 sándwich','Con papas','',0]];
   function pr(n){return '$'+Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
   function combos(){
     var cb=document.getElementById('combos-bloque'),m=bm(),rs=document.querySelectorAll('input[name="tipoMenu"]');
     if(!cb||!m||!rs.length)return;var box=document.getElementById('pb-combos');
     if(!box){box=document.createElement('div');box.id='pb-combos';
-      box.innerHTML='<div class="c-q">¿Cómo lo querés?</div>'+DEF.map(function(d,k){var p=parseInt(rs[d[0]].getAttribute('data-precio'))||0;
+      box.innerHTML='<div class="c-q">¿Cómo lo querés?</div>'+DEF.filter(function(d){return d[5]}).map(function(d,k){var p=parseInt(rs[d[0]].getAttribute('data-precio'))||0;
         return '<button type="button" class="c-b'+(k===0?' top':'')+'" data-i="'+d[0]+'"><span class="c-e">'+d[1]+'</span><span class="c-t"><b>'+d[2]+(d[4]?'<span class="c-tag">'+d[4]+'</span>':'')+'</b><small>'+d[3]+'</small></span><span class="c-p">'+pr(p)+'</span></button>'}).join('');
       box.onclick=function(e){var b=e.target.closest('.c-b');if(b)elegir(+b.dataset.i)};}
     if(box.nextElementSibling!==m)m.parentNode.insertBefore(box,m);
@@ -5424,5 +5435,289 @@ body.pb-lista #bp-menu .bp-precio{font-size:22px!important}
   setInterval(go,500);go();
 })();
 </script>
+<style id="pb-arma-css">
+#personalizar{display:none!important}
+#pb-arma{margin:22px 14px 8px;font-family:'Bricolage Grotesque',system-ui,sans-serif;color:#2a1d00}
+#pb-arma .a-tit{font:400 24px/1 var(--pbF,Anton,Impact,sans-serif);text-transform:uppercase;letter-spacing:.02em;margin:0 2px 4px}
+#pb-arma .a-sub{font-size:13.5px;color:#7a6a45;margin:0 2px 12px}
+#pb-arma .a-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+#pb-arma .a-tab{appearance:none;-webkit-appearance:none;display:flex;align-items:center;gap:8px;padding:8px 10px;border:2px solid #e3d4a6;background:#fff;border-radius:16px;color:#2a1d00;text-align:left;cursor:pointer;position:relative}
+#pb-arma .a-tab img{width:46px;height:34px;object-fit:contain;flex:none}
+#pb-arma .a-tab b{display:block;font:800 13.5px/1.1 system-ui}
+#pb-arma .a-tab small{display:block;font:600 11.5px/1.2 system-ui;color:#7a6a45;margin-top:2px}
+#pb-arma .a-tab.on{border-color:#d9a81e;background:#fff6d8;box-shadow:0 0 0 3px #f6d36566}
+#pb-arma .a-tab .n{position:absolute;top:-8px;left:-6px;width:22px;height:22px;border-radius:50%;background:#2a1d00;color:#f6d365;font:800 12px/22px system-ui;text-align:center}
+#pb-arma .a-card{background:#fff;border:1.5px solid #ecd27a;border-radius:20px;padding:14px 14px 6px}
+#pb-arma .a-sec{margin:0 0 14px}
+#pb-arma .a-h{display:flex;justify-content:space-between;align-items:baseline;font:800 14px/1.2 system-ui;margin:0 0 8px}
+#pb-arma .a-h small{font-weight:600;font-size:12px;color:#7a6a45}
+#pb-arma .a-chips{display:flex;flex-wrap:wrap;gap:8px}
+#pb-arma .a-chip{appearance:none;-webkit-appearance:none;border:2px solid #cfe9d3;background:#effaf1;color:#14532d;border-radius:999px;padding:9px 14px;font:700 14px/1 system-ui;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+#pb-arma .a-chip.no{border-color:#f3c3c3;background:#fff1f1;color:#991b1b;text-decoration:line-through;text-decoration-thickness:2px}
+#pb-arma .a-chip i{font-style:normal;font-size:13px}
+#pb-arma .a-chip.sel{border-color:#d9a81e;background:linear-gradient(135deg,#f6d365,#e7b92f);color:#2a1d00}
+#pb-arma .a-chip.off{border-color:#e3d4a6;background:#fff;color:#7a6a45}
+#pb-arma .a-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #f1e6c6}
+#pb-arma .a-row:first-of-type{border-top:0}
+#pb-arma .a-row .nm{flex:1;min-width:0;font:700 15px/1.2 system-ui}
+#pb-arma .a-row .nm small{display:block;font:600 12px/1.2 system-ui;color:#7a6a45;margin-top:2px}
+#pb-arma .a-row .nm small.inc{color:#15803d}
+#pb-arma .a-row .nm small.mas{color:#a87400}
+#pb-arma .a-st{display:flex;align-items:center;gap:6px;flex:none}
+#pb-arma .a-st button{appearance:none;-webkit-appearance:none;width:38px;height:38px;border-radius:50%;border:2px solid #d9a81e;background:#fff;color:#a87400;font:700 22px/1 system-ui;cursor:pointer;padding:0}
+#pb-arma .a-st button.mas{background:linear-gradient(135deg,#f6d365,#d9a81e);color:#2a1d00;border-color:#d9a81e}
+#pb-arma .a-st button:disabled{opacity:.3}
+#pb-arma .a-st b{min-width:22px;text-align:center;font:800 18px/1 system-ui}
+#pb-arma .a-st b.cero{color:#c9b98f}
+#pb-arma .a-res{margin:12px 2px 0;padding:12px 14px;border-radius:16px;background:#2a1d00;color:#fff6d8;font:600 13.5px/1.45 system-ui}
+#pb-arma .a-res b{color:#f6d365}
+#pb-arma .a-res div+div{margin-top:4px}
+#pb-arma .a-chip{width:auto!important;min-height:0!important;margin:0!important;flex:0 0 auto;box-shadow:none!important}
+#pb-arma .a-st button{min-height:0!important;margin:0!important;box-shadow:none!important}
+#pb-arma .a-tab{width:auto!important;min-height:0!important;margin:0!important}
+#pers-tit{display:none!important}
+/* extras y bebidas con el mismo estilo que el armado */
+#resto-pedido details#seccion-extras{margin:18px 14px 6px!important;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;outline:0!important}
+#resto-pedido details#seccion-extras>summary{text-align:left!important;justify-content:flex-start!important;list-style:none;pointer-events:none;padding:0 2px 8px!important;font:400 22px/1 var(--pbF,Anton,Impact,sans-serif)!important;text-transform:uppercase;letter-spacing:.02em;color:#2a1d00!important;background:none!important;border:0!important}
+#seccion-extras>summary::-webkit-details-marker{display:none}
+#seccion-extras>summary::after{display:none!important}
+#seccion-extras>summary small{display:none}
+#seccion-extras>summary::before{content:"";}
+#seccion-extras .extra-fila,#beb-mas .extra-fila{background:#fff!important;border:1.5px solid #ecd27a!important;border-radius:16px!important;margin:0 0 8px!important;box-shadow:none!important}
+#seccion-extras .extra-nombre,#beb-mas .extra-nombre{font:700 15px/1.2 system-ui!important;color:#2a1d00!important}
+#seccion-extras .extra-precio,#beb-mas .extra-precio{color:#a87400!important;font:600 12.5px system-ui!important}
+.extra-btn{width:38px!important;height:38px!important;min-height:0!important;border-radius:50%!important;border:2px solid #d9a81e!important;background:#fff!important;color:#a87400!important;font:700 22px/1 system-ui!important;padding:0!important;box-shadow:none!important}
+.extra-btn:not(.menos){background:linear-gradient(135deg,#f6d365,#d9a81e)!important;color:#2a1d00!important}
+.extra-cant{font:800 18px/1 system-ui!important;color:#2a1d00!important;min-width:22px;text-align:center}
+#beb-mas::before{content:"¿Querés bebida?  $3.000 c/u"!important;font:400 22px/1 var(--pbF,Anton,Impact,sans-serif)!important;text-transform:uppercase;letter-spacing:.02em;color:#2a1d00!important;margin:0 2px 10px!important}
+#pb-arma .a-chip:active,#pb-arma .a-st button:active,#pb-arma .a-tab:active{transform:scale(.95)}
+</style>
+<script id="pb-arma-js">
+(function(){
+  var tab='_a',key='',box=null;
+  var VEG=['Zanahoria','Morrón','Cebolla'];
+  var PAP=[['Con sal','Con sal'],['Sin sal','Sin sal'],['Sazonado especial','Con sazón']];
+  function q(s){return document.querySelector(s)}
+  function qa(s){return [].slice.call(document.querySelectorAll(s))}
+  function tipo(){var r=q('input[name="tipoMenu"]:checked');return r?r.value:''}
+  function dif(){return tipo().indexOf('2x1')>=0&&(q('input[name="modoArmado"]:checked')||{}).value==='diferentes'}
+  function es2(){return tipo().indexOf('2x1')>=0}
+  // En el 2x1 cada sándwich se arma por separado: pasa a modo A/B copiando lo que ya estaba elegido
+  function aDif(){
+    var r=q('input[name="modoArmado"][value="diferentes"]');if(!r||r.checked)return;
+    ['veg','salsa','queso'].forEach(function(n){
+      qa('input[name="'+n+'"]').forEach(function(c){
+        ['_a','_b'].forEach(function(s){
+          var d=q('input[name="'+n+s+'"][value="'+c.value+'"]');if(!d)return;
+          d.checked=c.checked;if(c.dataset.cant)d.dataset.cant=c.dataset.cant;else delete d.dataset.cant;
+        });
+      });
+    });
+    var pp=q('input[name="papas_iguales"]:checked');
+    if(pp)['papas_a','papas_b'].forEach(function(n){var d=q('input[name="'+n+'"][value="'+pp.value+'"]');if(d)d.checked=true});
+    ['_a','_b'].forEach(function(s){estiloElegido[s]=estiloElegido[''];estiloBase[s]=estiloBase['']});
+    r.checked=true;
+    try{cambiarModoArmado();sincronizarModo();pintarEstilos();actualizarResumenCabecera()}catch(x){}
+  }
+  window.pbADos=function(){if(es2())aDif()};
+  function conPapas(){var t=tipo().toLowerCase();return t.indexOf('papas')>=0&&t.indexOf('sin papas')<0}
+  function est(suf){return ESTILOS.find(function(e){return e.id===estiloBase[suf]})||{nombre:'Tu sándwich',quesos:[],salsas:[]}}
+  function cant(c){return pbCant(c)}
+  function setCant(c,n){n=Math.max(0,Math.min(5,n));c.dataset.cant=n;c.checked=n>0;c.dispatchEvent(new Event('change',{bubbles:true}));if(typeof actualizarResumenCabecera==='function')actualizarResumenCabecera()}
+  function pesos(n){return '$'+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
+  function resumen(suf){
+    var e=est(suf),p=[];
+    qa('input[name="veg'+suf+'"]:checked').forEach(function(c){p.push(c.value.toLowerCase())});
+    qa('input[name="salsa'+suf+'"],input[name="queso'+suf+'"]').forEach(function(c){
+      var inc=(e.salsas.concat(e.quesos)).indexOf(c.value)>=0,n=cant(c);
+      if(inc&&n===0)p.push('sin '+c.value.replace('Salsa ','').toLowerCase());
+      var m=n-(inc?1:0);if(m>0)p.push('+'+(m>1?m+' ':'')+c.value.replace('Salsa ','').toLowerCase());
+    });
+    if(conPapas()){var pp=q('input[name="papas'+suf+'"]:checked');if(pp&&pp.value!=='Con sal')p.push('papas '+pp.value.toLowerCase().replace('sazonado especial','con sazón'))}
+    return '<b>'+e.nombre+':</b> '+(p.length?p.join(' · '):'como viene');
+  }
+  function fila(c,inc,precio){
+    var n=cant(c),nm=c.value;
+    var tag=inc?(n>=1?'<small class="inc">Viene incluida</small>':'<small>La sacaste</small>'):(n?'<small class="mas">+'+pesos(precio*n)+'</small>':'<small>+'+pesos(precio)+' c/u</small>');
+    if(c.name.indexOf('queso')===0&&inc)tag=n>=1?'<small class="inc">Viene incluido'+(n>1?' · +'+pesos(precio*(n-1)):'')+'</small>':'<small>Lo sacaste</small>';
+    if(c.name.indexOf('salsa')===0&&inc&&n>1)tag='<small class="inc">Incluida · +'+pesos(precio*(n-1))+'</small>';
+    return '<div class="a-row"><div class="nm">'+nm+tag+'</div><div class="a-st"><button type="button" data-k="'+c.name+'|'+c.value+'|-1"'+(n?'':' disabled')+'>−</button><b class="'+(n?'':'cero')+'">'+n+'</b><button type="button" class="mas" data-k="'+c.name+'|'+c.value+'|1">+</button></div></div>';
+  }
+  function render(){
+    var d=dif(),suf=d?tab:'',e=est(suf),h='';
+    h+='<div class="a-tit">Armalo a tu gusto</div><div class="a-sub">'+(d?'Cada sándwich lo armás aparte: tocá el 1 o el 2 y cambiá lo que quieras.':'Tocá lo que quieras cambiar.')+'</div>';
+    if(d){h+='<div class="a-tabs">'+[['_a',1],['_b',2]].map(function(t){var x=est(t[0]);return '<button type="button" class="a-tab'+(tab===t[0]?' on':'')+'" data-tab="'+t[0]+'"><span class="n">'+t[1]+'</span>'+(FOTOS_ESTILO[x.id]?'<img alt="" src="'+FOTOS_ESTILO[x.id]+'">':'')+'<span><b>'+x.nombre+'</b><small>'+(tab===t[0]?'Cambiando este':'Tocá para cambiar')+'</small></span></button>'}).join('')+'</div>'}
+    h+='<div class="a-card">';
+    h+='<div class="a-sec"><div class="a-h">Vegetales<small>Tocá lo que NO querés</small></div><div class="a-chips">'+VEG.map(function(v){var c=q('input[name="veg'+suf+'"][value="Sin '+v+'"]');if(!c)return '';return '<button type="button" class="a-chip'+(c.checked?' no':'')+'" data-veg="Sin '+v+'"><i>'+(c.checked?'✕':'✓')+'</i>'+v+'</button>'}).join('')+'</div></div>';
+    h+='<div class="a-sec"><div class="a-h">Salsas</div>'+qa('input[name="salsa'+suf+'"]').map(function(c){return fila(c,e.salsas.indexOf(c.value)>=0,PRECIO_SALSA_EXTRA)}).join('')+'</div>';
+    h+='<div class="a-sec"><div class="a-h">Quesos</div>'+qa('input[name="queso'+suf+'"]').map(function(c){return fila(c,e.quesos.indexOf(c.value)>=0,PRECIO_QUESO_EXTRA)}).join('')+'</div>';
+    if(conPapas()){var cur=(q('input[name="papas'+(d?suf:'_iguales')+'"]:checked')||q('input[name="papas'+suf+'"]:checked')||{}).value;
+      h+='<div class="a-sec"><div class="a-h">Papas</div><div class="a-chips">'+PAP.map(function(p){return '<button type="button" class="a-chip '+(cur===p[0]?'sel':'off')+'" data-pap="'+p[0]+'">'+p[1]+'</button>'}).join('')+'</div></div>'}
+    h+='</div>';
+    h+='<div class="a-res"><div>'+(d?resumen('_a')+'</div><div>'+resumen('_b'):resumen(''))+'</div></div>';
+    box.innerHTML=h;
+  }
+  function papasName(){return dif()?'papas'+tab:'papas_iguales'}
+  function onClick(ev){
+    var t=ev.target.closest('button');if(!t)return;ev.preventDefault();ev.stopPropagation();
+    var suf=dif()?tab:'';
+    if(t.dataset.tab){tab=t.dataset.tab}
+    else if(t.dataset.veg){var c=q('input[name="veg'+suf+'"][value="'+t.dataset.veg+'"]');if(c){c.checked=!c.checked;c.dispatchEvent(new Event('change',{bubbles:true}));actualizarResumenCabecera()}}
+    else if(t.dataset.k){var k=t.dataset.k.split('|'),c2=q('input[name="'+k[0]+'"][value="'+k[1]+'"]');if(c2)setCant(c2,cant(c2)+(+k[2]))}
+    else if(t.dataset.pap){var r=q('input[name="'+papasName()+'"][value="'+t.dataset.pap+'"]')||q('input[name="papas'+suf+'"][value="'+t.dataset.pap+'"]');if(r){r.checked=true;r.dispatchEvent(new Event('click',{bubbles:true}));actualizarResumenCabecera()}}
+    key='';tick();
+  }
+  function estado(){
+    var d=dif(),suf=d?tab:'';
+    return [tipo(),d,tab,estiloBase['']||'',estiloBase._a||'',estiloBase._b||'',
+      qa('#resto-pedido input[name^="veg"],#resto-pedido input[name^="salsa"],#resto-pedido input[name^="queso"],#resto-pedido input[name^="papas"]').map(function(c){return c.checked?(c.dataset.cant||1):0}).join('')].join('|');
+  }
+  function tick(){
+    var rp=document.getElementById('resto-pedido'),pz=document.getElementById('personalizar');
+    if(!rp||rp.hidden||!pz||typeof ESTILOS==='undefined')return;
+    if(es2()&&!dif())aDif();
+    if(!box||!box.parentNode){box=document.createElement('div');box.id='pb-arma';box.addEventListener('click',onClick)}
+    if(box.nextElementSibling!==pz)pz.parentNode.insertBefore(box,pz);
+    var k=estado();if(k===key)return;key=k;render();
+  }
+  var rp=document.getElementById('resto-pedido');
+  if(rp)new MutationObserver(function(){if(!rp.hidden){tab='_a';key=''}}).observe(rp,{attributes:true,attributeFilter:['hidden']});
+  setInterval(tick,300);
+})();
+</script>
+<style id="pb-papas-css">
+#pb-papas{margin:18px 14px 4px}
+#pb-papas .pp-t{font:400 22px/1 var(--pbF,Anton,Impact,sans-serif);text-transform:uppercase;letter-spacing:.02em;color:#2a1d00;margin:0 2px 10px}
+#pb-papas .pp-b{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#pb-papas button{appearance:none;-webkit-appearance:none;width:auto!important;min-height:0!important;margin:0!important;border:2px solid #e3d4a6;background:#fff;color:#2a1d00;border-radius:18px;padding:14px 10px;text-align:center;cursor:pointer;box-shadow:none}
+#pb-papas button b{display:block;font:800 16px/1.15 system-ui}
+#pb-papas button small{display:block;font:700 13px/1.2 system-ui;color:#7a6a45;margin-top:4px}
+#pb-papas button.on{border-color:#d9a81e;background:linear-gradient(135deg,#f6d365,#e7b92f);box-shadow:0 6px 16px #d9a81e55}
+#pb-papas button.on small{color:#2a1d00}
+#pb-papas button:active{transform:scale(.96)}
+</style>
+<script id="pb-papas-js">
+(function(){
+  var PAR={1:2,2:1,4:5,5:4},box=null,key='';
+  function pesos(n){return '$'+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
+  function tick(){
+    var rp=document.getElementById('resto-pedido'),ar=document.getElementById('pb-arma');
+    if(!rp||rp.hidden||!ar)return;
+    var rs=[].slice.call(document.querySelectorAll('input[name="tipoMenu"]')),ix=rs.findIndex(function(r){return r.checked});
+    if(!(ix in PAR))return;
+    var con=(ix===1||ix===4),sin=con?PAR[ix]:ix,cn=con?ix:PAR[ix];
+    var dif=(parseInt(rs[cn].getAttribute('data-precio'))||0)-(parseInt(rs[sin].getAttribute('data-precio'))||0);
+    if(!box){box=document.createElement('div');box.id='pb-papas';box.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;e.preventDefault();e.stopPropagation();var c=document.querySelector('#combos button.combo[data-i="'+b.dataset.i+'"]');if(c)c.click();key=''})}
+    if(box.nextElementSibling!==ar)ar.parentNode.insertBefore(box,ar);
+    var k=ix+'|'+dif;if(k===key)return;key=k;
+    box.innerHTML='<div class="pp-t">¿Le sumás papas fritas?</div><div class="pp-b">'+
+      '<button type="button" data-i="'+sin+'" class="'+(con?'':'on')+'"><b>Sin papas</b><small>Solo '+(ix<3?'los sándwiches':'el sándwich')+'</small></button>'+
+      '<button type="button" data-i="'+cn+'" class="'+(con?'on':'')+'"><b>Con papas</b><small>+'+pesos(dif)+'</small></button></div>';
+  }
+  setInterval(tick,300);
+})();
+</script>
+<style id="pb-sindos-css">#pb-dos{display:none!important}</style>
+<style id="pb-pulir-css">
+/* marco de la pantalla: sin borde, se integra a la página */
+#pantalla-pedido{border:0!important;border-radius:0!important;box-shadow:none!important}
+/* tarjetas de papas/dips sin foto: sin hueco vacío */
+.pbx-it .ico:not(.foto){display:none!important}
+.pbx-it .inf{padding-left:4px}
+/* botones redondos de verdad */
+#pb-lista-x{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;padding:0!important;display:inline-flex!important;align-items:center;justify-content:center;flex:none!important;align-self:center;border-radius:50%!important}
+.bp-mas,.pbx-ct .mas,.pbx-ct .menos{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;padding:0!important;flex:none!important;align-self:center;line-height:1!important;border-radius:50%!important}
+/* cartel "Abierto": chico, arriba, y se va solo (no tapa el contenido) */
+#pb-estado.pbx-toast{left:50%!important;right:auto!important;top:auto!important;bottom:16px!important;transform:translateX(-50%)!important;width:auto!important;max-width:calc(100vw - 32px)!important;height:auto!important;padding:7px 16px!important;border-radius:999px!important;font-size:13px!important;white-space:nowrap;box-shadow:0 4px 14px rgba(60,40,0,.14)!important;transition:opacity .5s ease,transform .5s ease}
+#pb-estado.pb-oculto{opacity:0!important;pointer-events:none!important;transform:translateX(-50%) translateY(10px)!important}
+/* halo de las fotos: sin bordes cuadrados */
+.bp-card .bp-foto,#bp-menu .bp-foto{background:radial-gradient(ellipse at 50% 62%,rgba(255,232,150,.5),rgba(255,232,150,0) 68%)!important}
+/* selector 1°/2° del armado: numeritos completos */
+.a-tab{overflow:visible!important}
+.a-tab .n{top:-8px!important;left:-6px!important;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+/* botones + de bebidas: mismo dorado que el resto */
+.extra-btn{background:linear-gradient(180deg,#f5d56b,#dfae2a)!important;color:#2a1d00!important;box-shadow:0 3px 8px rgba(120,80,0,.22)!important}
+/* un solo dorado en toda la web (afuera el naranja) */
+:root,body,html{--accent-gold:#d9a81e!important;--border-accent:rgba(217,168,30,.5)!important}
+.mp-menos,.mp-mas{background:linear-gradient(180deg,#f5d56b,#dfae2a)!important;color:#2a1d00!important;border:0!important;border-radius:50%!important;width:46px!important;height:46px!important;min-width:46px!important;padding:0!important;box-shadow:0 3px 8px rgba(120,80,0,.2)!important}
+#ck-fin{background:linear-gradient(135deg,#f3d160,#dfae2a)!important;color:#2a1d00!important;box-shadow:0 6px 16px rgba(160,110,0,.28)!important}
+.c-b .c-t{font-size:clamp(16px,4.9vw,20px)!important;white-space:nowrap}
+.c-b small{max-width:64%!important;font-size:14px!important;line-height:1.25;white-space:normal!important;display:block}
+.c-b .c-p{flex:none!important;margin-left:auto}
+/* TIPOGRAFÍA: letras gruesas y prolijas (nada finito) */
+#pb-pedir-ya,.h-b,.bp-nom,.bp-precio,.c-p,.pbx-it .nom,.pbx-it .pre,.bp-titulo,#pers-tit,.pp-t,.a-tit,#sh-tit,#sh-add,summary,.k-t .a,.k-t .b,.a-tab b,.c-t,.c-b b,#pb-lista-cab b,#pb-lista-cab strong{font-family:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif!important;font-weight:800!important;font-synthesis:weight}
+.bp-nom,.pbx-it .nom,.a-tit,.pp-t,#pers-tit,#sh-tit{letter-spacing:.015em;text-transform:uppercase}
+.bp-nom{font-size:clamp(17px,5.2vw,21px)!important;line-height:1.1!important}
+.bp-precio,.c-p{font-weight:800!important;letter-spacing:0}
+.k-t .a,.k-t .b{letter-spacing:.01em;text-transform:uppercase}
+.pbx-t,.pbx-t span{font-family:'Bagel Fat One','Bricolage Grotesque',system-ui,Arial,sans-serif!important;font-weight:400!important}
+/* textos chicos más firmes */
+.bp-desc,.pbx-it .des,.a-tab small,.c-q+*{font-weight:500}
+
+html body #pb-pedir-ya,html body .h-b,html body .bp-nom,html body .bp-precio,html body .c-p,html body .pbx-it .nom,html body .pbx-it .pre,html body .bp-titulo,html body #pers-tit,html body .pp-t,html body .a-tit,html body #sh-tit,html body #sh-add,html body summary,html body .k-t .a,html body .k-t .b,html body .a-tab b,html body .c-t,html body .c-b b,html body #pb-lista-cab b,html body #pb-lista-cab strong{font-family:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif!important;font-weight:800!important}
+html body .pbx-t,html body .pbx-t span,html body h2.pbx-t{font-family:'Bagel Fat One','Bricolage Grotesque',system-ui,Arial,sans-serif!important;font-weight:400!important}
+html body #bp-menu .bp-card .bp-nom,html body #bp-menu .bp-card h3,html body #bp-menu .bp-card b:first-of-type,html body #bp-menu .bp-nom{font-family:'Bricolage Grotesque',system-ui,Arial,sans-serif!important;font-weight:800!important;font-size:clamp(18px,5.4vw,22px)!important}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+/* detalle del carrito legible */
+.mp-det pre{font-family:inherit!important;white-space:pre-wrap;background:none!important;padding:6px 0 0!important;margin:0;font-size:15px;line-height:1.5;color:#3a2a10}
+/* sin texto de versión en el pie */
+#pb-ver{display:none!important}
+/* título de portada: nunca se corta */
+.k-t{max-width:100%;overflow-wrap:normal}
+.k-t .a,.k-t .b{display:block;white-space:nowrap}
+/* en la ventana del 2x1 no mostrar el precio del combo en cada sándwich */
+body.pb-lista.pb-l2 #bp-menu .bp-precio{font-size:0!important;line-height:0!important}
+body.pb-lista.pb-l2 #bp-menu .bp-precio::after{content:"Elegir";font-size:15px;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;color:#8a6400;font-weight:800}
+</style>
+<script id="pb-pulir-js">
+(function(){
+  function fit(){
+    var h=document.querySelector('.k-t'); if(!h) return;
+    var box=h.parentElement; var w=box.clientWidth-8; if(w<100) return;
+    h.style.fontSize=''; var fs=parseFloat(getComputedStyle(h).fontSize)||52;
+    var spans=h.querySelectorAll('.a,.b'); var n=0;
+    function over(){var m=0;spans.forEach(function(s){var r=document.createRange();r.selectNodeContents(s);m=Math.max(m,r.getBoundingClientRect().width)});return m>w}
+    while(over()&&fs>24&&n++<40){fs-=1.5;h.style.setProperty('font-size',fs+'px','important')}
+  }
+  function redondos(){
+    document.querySelectorAll('button').forEach(function(b){
+      var r=b.getBoundingClientRect(); if(!r.width||r.width>80||r.height>80) return;
+      if(Math.abs(r.width-r.height)<3) return;
+      var cs=getComputedStyle(b); if(cs.borderTopLeftRadius!=='50%') return;
+      var d=Math.round(Math.min(r.width,r.height));
+      b.style.setProperty('width',d+'px','important');b.style.setProperty('height',d+'px','important');b.style.setProperty('flex','none','important');
+    });
+  }
+  function modo(){
+    var c=document.getElementById('pb-lista-cab');
+    document.body.classList.toggle('pb-l2',!!(c&&/^\s*2/.test(c.textContent)));
+  }
+  function pie(){
+    var v=document.getElementById('pb-ver'); if(!v) return;
+    var p=v.previousSibling; if(p&&p.nodeType==3) p.nodeValue=p.nodeValue.replace(/[\s·]+$/,'');
+  }
+  window.pbTelOk=function(){var e=document.getElementById('telCliente');var v=((e&&e.value)||'').replace(/\D/g,'');return v.length>=8};
+  function detalles(){document.querySelectorAll('#ck-cuerpo details').forEach(function(d){
+      if(d.dataset.pbA) return; d.dataset.pbA='1'; d.open=true;
+      var pre=d.querySelector('pre'); if(!pre) return;
+      var out=pre.textContent.split('\n').filter(function(l){
+        return !/Sin agregados \/ Completo/i.test(l) && !/^\s*•\s*Salsas:\s*Salsa Porkis\s*$/i.test(l);
+      }).map(function(l){return l.replace(/^\s*•\s*Estilo:\s*/,'🥪 ').replace(/^\s*•\s*/,'   + ')});
+      pre.textContent=out.join('\n');
+    })}
+  var hidden=false;
+  function estado(){
+    var e=document.getElementById('pb-estado'); if(!e||hidden) return;
+    if(/abierto/i.test(e.textContent)){hidden=true;setTimeout(function(){e.classList.add('pb-oculto')},5000)}
+  }
+  function todo(){fit();redondos();modo();pie();estado();detalles()}
+  var t=0,iv=setInterval(function(){todo();if(++t>30)clearInterval(iv)},600);
+  window.addEventListener('resize',fit);
+  document.addEventListener('click',function(){setTimeout(function(){redondos();modo();detalles()},350);setTimeout(detalles,1000)},true);
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){fit();redondos()});
+  todo();
+})();
+</script>
+
 </body>
 </html>
